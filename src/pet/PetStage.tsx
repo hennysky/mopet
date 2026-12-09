@@ -480,17 +480,89 @@ export function PetStage({
       const py = ev.clientY - rect.top;
       const hit = engine.pick(px, py);
       if (hit && Math.hypot(hit.u - rig.nose.x, hit.v - rig.nose.y) < rig.nose.r * 1.45) {
+        engine.setGaze(0, 0);
         setFaceWithSpeech('x_cross');
         return;
       }
-      const dx = (px - (stageOffset + petSize / 2)) / petSize;
-      if (dx < -0.45) setFaceWithSpeech('l_left', { throttleLook: true });
-      else if (dx > 0.45) setFaceWithSpeech('l_right', { throttleLook: true });
+      const dx = (px - (stageOffset + petSize / 2)) / (petSize * 0.55);
+      const dy = (py - (stageOffset + petSize * 0.44)) / (petSize * 0.55);
+      engine.setGaze(dx, dy);
+      if (dx < -0.75) setFaceWithSpeech('l_left', { throttleLook: true });
+      else if (dx > 0.75) setFaceWithSpeech('l_right', { throttleLook: true });
       else setFaceWithSpeech('base', { throttleLook: true });
     };
     window.addEventListener('pointermove', onWindowMove);
     return () => window.removeEventListener('pointermove', onWindowMove);
   }, [petSize, stageOffset]);
+
+  // Desktop ambient sensors: 360° global desktop eye-tracking, typing burst cheer, and Now-Playing song change!
+  useEffect(() => {
+    const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+    if (!isTauri) return;
+
+    const typingLines = [
+      '键指如飞呀！这手速妥妥的效率天花板！',
+      '键盘都要敲冒烟啦，灵感大爆发中~',
+      '噼里啪啦一顿输出，这波进度稳了！',
+      '手速拉满！写完这段记得喝口水歇一歇~',
+      '专心致志的样子太帅啦，加油冲冲冲！',
+    ];
+    let lastTypingIdx = -1;
+    const unlisteners: (() => void)[] = [];
+
+    import('@tauri-apps/api/event')
+      .then(async ({ listen }) => {
+        unlisteners.push(
+          await listen<{ gx: number; gy: number }>('pet-global-gaze', (ev) => {
+            const engine = engineRef.current;
+            if (!engine || engine.held || routeRef.current !== 'bighead') return;
+            const { gx, gy } = ev.payload;
+            engine.setGaze(gx, gy);
+            if (gx < -0.78) setFaceWithSpeech('l_left', { silent: true });
+            else if (gx > 0.78) setFaceWithSpeech('l_right', { silent: true });
+            else if (currentFaceRef.current === 'l_left' || currentFaceRef.current === 'l_right') {
+              setFaceWithSpeech('base', { silent: true });
+            }
+          }),
+        );
+
+        unlisteners.push(
+          await listen<{ keys: number }>('pet-typing-burst', () => {
+            let idx = Math.floor(Math.random() * typingLines.length);
+            if (idx === lastTypingIdx) idx = (idx + 1) % typingLines.length;
+            lastTypingIdx = idx;
+            say(`⌨️ ${typingLines[idx]}`, 4200);
+            if (routeRef.current === 'bighead' && !engineRef.current?.held) {
+              setFaceWithSpeech('x_smug', { silent: true });
+            }
+          }),
+        );
+
+        unlisteners.push(
+          await listen<{ title: string; artist: string; app: string; isChange: boolean }>(
+            'pet-now-playing',
+            (ev) => {
+              const { title, artist, isChange } = ev.payload;
+              if (!title) return;
+              const who = artist ? `${artist} 的 ` : '';
+              const msg = isChange
+                ? `🎶 切歌啦！正在播放 ${who}《${title}》`
+                : `🎵 正在听 ${who}《${title}》，一起摇摆~`;
+              say(msg, 5200);
+              if (routeRef.current === 'bighead' && !engineRef.current?.held) {
+                setBigIdle('hum');
+                setFaceWithSpeech('x_whistle', { silent: true });
+              }
+            },
+          ),
+        );
+      })
+      .catch(() => {});
+
+    return () => {
+      unlisteners.forEach((fn) => fn());
+    };
+  }, []);
 
   const downsRef = useRef<Map<number, { t: number; x: number; y: number; moved: number; u: number; v: number }>>(
     new Map(),

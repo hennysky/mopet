@@ -226,10 +226,10 @@ export class VfxEngine {
     const drips = Array.from({ length: 4 }, () => ({
       dx: (Math.random() - 0.5) * 28,
       len: 8,
-      speed: 10 + Math.random() * 14,
+      speed: 18 + Math.random() * 18,
       w: 3 + Math.random() * 3.5,
     }));
-    this.splats.push({ x, y, r: 22 + Math.random() * 6, life: 0, maxLife: 11, drips, blobs });
+    this.splats.push({ x, y, r: 22 + Math.random() * 6, life: 0, maxLife: 3.4, drips, blobs });
     if (this.splats.length > 5) this.splats.shift();
 
     this.particles.push({

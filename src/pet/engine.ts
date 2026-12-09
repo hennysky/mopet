@@ -22,10 +22,21 @@ in vec2 aUv;
 uniform vec2 uView;
 uniform vec3 uStage;
 uniform vec4 uGrab[${SLOTS}];
+uniform vec2 uGaze;
+uniform vec4 uEyes;
 out vec2 vUv;
 out float vStretch;
 void main() {
   vec2 p = uStage.xy + aUv * uStage.z;
+  // 360-degree smooth eye-pupil & subtle 3D face parallax tracking
+  vec2 dL = aUv - uEyes.xy;
+  vec2 dR = aUv - uEyes.zw;
+  float wEye = exp(-dot(dL, dL) / (2.0 * 0.042 * 0.042))
+             + exp(-dot(dR, dR) / (2.0 * 0.042 * 0.042));
+  vec2 dFace = aUv - vec2(0.5, 0.48);
+  float wFace = exp(-dot(dFace, dFace) / (2.0 * 0.22 * 0.22));
+  p += uGaze * uStage.z * (0.022 * wEye + 0.015 * wFace);
+
   float s = 0.0;
   for (int i = 0; i < ${SLOTS}; i++) {
     vec2 d = aUv - uGrab[i].xy;
@@ -209,6 +220,10 @@ export class FaceEngine {
   private disposed = false;
   private discColor: [number, number, number];
   private targetDiscColor: [number, number, number];
+  private gazeX = 0;
+  private gazeY = 0;
+  private targetGazeX = 0;
+  private targetGazeY = 0;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -232,6 +247,8 @@ export class FaceEngine {
       'uView',
       'uStage',
       'uGrab',
+      'uGaze',
+      'uEyes',
       'uA',
       'uB',
       'uMix',
@@ -528,6 +545,18 @@ export class FaceEngine {
     this.poke(0.5, 0.5);
   }
 
+  /** Set normalized 360-degree gaze direction in [-1, 1] x [-1, 1] */
+  setGaze(gx: number, gy: number) {
+    const len = Math.hypot(gx, gy);
+    if (len > 1) {
+      this.targetGazeX = gx / len;
+      this.targetGazeY = gy / len;
+    } else {
+      this.targetGazeX = gx;
+      this.targetGazeY = gy;
+    }
+  }
+
   get held() {
     return this.slots.some((s) => s.pointer !== null);
   }
@@ -600,6 +629,10 @@ export class FaceEngine {
     for (let i = 0; i < 3; i++) {
       this.discColor[i] += (this.targetDiscColor[i] - this.discColor[i]) * colorStep;
     }
+
+    const gazeStep = Math.min(1, dt * 11);
+    this.gazeX += (this.targetGazeX - this.gazeX) * gazeStep;
+    this.gazeY += (this.targetGazeY - this.gazeY) * gazeStep;
   }
 
   private draw() {
@@ -628,6 +661,8 @@ export class FaceEngine {
     const g = new Float32Array(SLOTS * 4);
     this.slots.forEach((s, i) => s.live && g.set([s.ax, s.ay, s.ox, s.oy], i * 4));
     gl.uniform4fv(this.fu.uGrab, g);
+    gl.uniform2f(this.fu.uGaze, this.gazeX, this.gazeY);
+    gl.uniform4f(this.fu.uEyes, rig.eyes[0].x, rig.eyes[0].y, rig.eyes[1].x, rig.eyes[1].y);
     gl.uniform4f(this.fu.uDisc, disc.x, disc.y, disc.r, 1 / (size * dpr));
     gl.uniform1f(this.fu.uClipDisc, this.showDisc ? 1.0 : 0.0);
     gl.uniform1f(this.fu.uFlush, this.flush);

@@ -41,6 +41,10 @@ export const releaseFaces: FaceKey[] = ['x_tongue', 'x_whistle', 'x_smug', 'x_cr
 export const rig = {
   disc: { x: 0.5, y: 0.58, r: 0.42 },
   nose: { x: 0.5, y: 0.49, r: 0.048 },
+  eyes: [
+    { x: 0.41, y: 0.435 },
+    { x: 0.59, y: 0.435 },
+  ],
   cheeks: [
     { x: 0.365, y: 0.515 },
     { x: 0.635, y: 0.515 },

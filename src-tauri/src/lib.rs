@@ -1,12 +1,279 @@
 use hmac::{Hmac, Mac};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::process::Command;
+use std::time::{Duration, Instant};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     Emitter, Manager, WebviewWindow,
 };
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+#[cfg(target_os = "macos")]
+#[repr(C)]
+#[derive(Copy, Clone)]
+struct CGPoint {
+    x: f64,
+    y: f64,
+}
+
+#[cfg(target_os = "macos")]
+#[link(name = "CoreGraphics", kind = "framework")]
+extern "C" {
+    fn CGEventSourceCounterForEventType(source_state: i32, event_type: u32) -> u32;
+    fn CGEventCreate(source: *const std::ffi::c_void) -> *mut std::ffi::c_void;
+    fn CGEventGetLocation(event: *const std::ffi::c_void) -> CGPoint;
+}
+
+#[cfg(target_os = "macos")]
+#[link(name = "CoreFoundation", kind = "framework")]
+extern "C" {
+    fn CFRelease(cf: *const std::ffi::c_void);
+}
+
+#[derive(Clone, Serialize)]
+struct GazePayload {
+    gx: f64,
+    gy: f64,
+}
+
+#[derive(Clone, Serialize)]
+struct TypingPayload {
+    keys: u32,
+}
+
+#[derive(Clone, Serialize)]
+struct NowPlayingPayload {
+    title: String,
+    artist: String,
+    app: String,
+    #[serde(rename = "isChange")]
+    is_change: bool,
+}
+
+#[cfg(target_os = "macos")]
+fn get_macos_keydown_count() -> u32 {
+    unsafe { CGEventSourceCounterForEventType(0, 10) }
+}
+
+#[cfg(target_os = "macos")]
+fn get_macos_mouse_location() -> Option<(f64, f64)> {
+    unsafe {
+        let ev = CGEventCreate(std::ptr::null());
+        if ev.is_null() {
+            return None;
+        }
+        let pt = CGEventGetLocation(ev);
+        CFRelease(ev as *const std::ffi::c_void);
+        Some((pt.x, pt.y))
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn is_process_running(name: &str) -> bool {
+    Command::new("pgrep")
+        .args(["-x", name])
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+}
+
+#[cfg(target_os = "macos")]
+fn run_osascript(script: &str) -> Option<String> {
+    let out = Command::new("osascript").args(["-e", script]).output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if s.is_empty() { None } else { Some(s) }
+}
+
+#[cfg(target_os = "macos")]
+fn detect_now_playing() -> Option<(String, String, String)> {
+    // 1. Apple Music
+    if is_process_running("Music") {
+        if let Some(raw) = run_osascript(
+            r#"tell application "Music" to if player state is playing then (name of current track & "|||" & artist of current track)"#,
+        ) {
+            if let Some((t, a)) = raw.split_once("|||") {
+                let title = t.trim().to_string();
+                let artist = a.trim().to_string();
+                if !title.is_empty() {
+                    return Some((title, artist, "Apple Music".to_string()));
+                }
+            }
+        }
+    }
+    // 2. Spotify
+    if is_process_running("Spotify") {
+        if let Some(raw) = run_osascript(
+            r#"tell application "Spotify" to if player state is playing then (name of current track & "|||" & artist of current track)"#,
+        ) {
+            if let Some((t, a)) = raw.split_once("|||") {
+                let title = t.trim().to_string();
+                let artist = a.trim().to_string();
+                if !title.is_empty() {
+                    return Some((title, artist, "Spotify".to_string()));
+                }
+            }
+        }
+    }
+    // 3. NetEase Cloud Music / QQ Music / Soda Music window title ("Song - Artist")
+    for (proc_name, label) in [
+        ("NeteaseMusic", "网易云音乐"),
+        ("QQMusic", "QQ音乐"),
+        ("SodaMusic", "汽水音乐"),
+    ] {
+        if is_process_running(proc_name) {
+            let script = format!(
+                r#"tell application "System Events" to tell process "{}" to get name of front window"#,
+                proc_name
+            );
+            if let Some(win_title) = run_osascript(&script) {
+                if let Some((t, a)) = win_title.split_once(" - ") {
+                    let title = t.trim().to_string();
+                    let artist = a.trim().to_string();
+                    if !title.is_empty() && title != label && title != proc_name {
+                        return Some((title, artist, label.to_string()));
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "windows")]
+fn detect_now_playing() -> Option<(String, String, String)> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+    let ps = r#"
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+Function Await($op, $t) { $m = $asTask.MakeGenericMethod($t); $task = $m.Invoke($null, @($op)); $task.Wait(1500) | Out-Null; $task.Result }
+[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime] | Out-Null
+$mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+$s = $mgr.GetCurrentSession()
+if ($s -and $s.GetPlaybackInfo().PlaybackStatus -eq 'Playing') {
+  $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+  if ($p.Title) { Write-Output ($p.Title + '|||' + $p.Artist) }
+}
+"#;
+    let out = Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", ps])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .ok()?;
+    let raw = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let (t, a) = raw.split_once("|||")?;
+    let title = t.trim().to_string();
+    let artist = a.trim().to_string();
+    if title.is_empty() {
+        None
+    } else {
+        Some((title, artist, "媒体播放".to_string()))
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn detect_now_playing() -> Option<(String, String, String)> {
+    None
+}
+
+fn spawn_ambient_monitors(app_handle: tauri::AppHandle) {
+    // 1. High-frequency lightweight 360° Global Gaze tracker (macOS)
+    #[cfg(target_os = "macos")]
+    {
+        let gaze_app = app_handle.clone();
+        std::thread::spawn(move || {
+            let mut last_gx = 0.0_f64;
+            let mut last_gy = 0.0_f64;
+            loop {
+                std::thread::sleep(Duration::from_millis(70));
+                if let Some(win) = gaze_app.get_webview_window("main") {
+                    if !win.is_visible().unwrap_or(false) {
+                        continue;
+                    }
+                    if let (Some((mx, my)), Ok(pos), Ok(size), Ok(scale)) = (
+                        get_macos_mouse_location(),
+                        win.outer_position(),
+                        win.outer_size(),
+                        win.scale_factor(),
+                    ) {
+                        let cx = (pos.x as f64 + size.width as f64 * 0.5) / scale;
+                        let cy = (pos.y as f64 + size.height as f64 * 0.5) / scale;
+                        let mut gx = (mx - cx) / 260.0;
+                        let mut gy = (my - cy) / 260.0;
+                        let len = (gx * gx + gy * gy).sqrt();
+                        if len > 1.0 {
+                            gx /= len;
+                            gy /= len;
+                        }
+                        if (gx - last_gx).abs() > 0.025 || (gy - last_gy).abs() > 0.025 {
+                            last_gx = gx;
+                            last_gy = gy;
+                            let _ = win.emit("pet-global-gaze", GazePayload { gx, gy });
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // 2. Typing burst & Music Now-Playing monitor (every 2s / 4s)
+    std::thread::spawn(move || {
+        #[cfg(target_os = "macos")]
+        let mut last_key_count = get_macos_keydown_count();
+        let mut last_typing_emit = Instant::now() - Duration::from_secs(60);
+        let mut last_track: Option<(String, String)> = None;
+        let mut tick: u64 = 0;
+
+        loop {
+            std::thread::sleep(Duration::from_secs(2));
+            tick += 1;
+
+            let Some(win) = app_handle.get_webview_window("main") else {
+                continue;
+            };
+            if !win.is_visible().unwrap_or(false) {
+                continue;
+            }
+
+            // Typing burst detection (macOS CoreGraphics counter — zero keystroke logging!)
+            #[cfg(target_os = "macos")]
+            {
+                let now_count = get_macos_keydown_count();
+                let delta = now_count.wrapping_sub(last_key_count);
+                last_key_count = now_count;
+                if delta >= 8 && delta < 500 && last_typing_emit.elapsed() >= Duration::from_secs(45) {
+                    last_typing_emit = Instant::now();
+                    let _ = win.emit("pet-typing-burst", TypingPayload { keys: delta });
+                }
+            }
+
+            // Now Playing & Song-Change detection (every 4 seconds)
+            if tick % 2 == 0 {
+                if let Some((title, artist, app_name)) = detect_now_playing() {
+                    let current = (title.clone(), artist.clone());
+                    if last_track.as_ref() != Some(&current) {
+                        let is_change = last_track.is_some();
+                        last_track = Some(current);
+                        let _ = win.emit(
+                            "pet-now-playing",
+                            NowPlayingPayload {
+                                title,
+                                artist,
+                                app: app_name,
+                                is_change,
+                            },
+                        );
+                    }
+                }
+            }
+        }
+    });
+}
 
 type HmacSha256 = Hmac<Sha256>;
 
@@ -288,6 +555,8 @@ pub fn run() {
                     let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
                 }
             }
+
+            spawn_ambient_monitors(app.handle().clone());
 
             Ok(())
         })
