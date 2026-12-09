@@ -1,0 +1,206 @@
+@import "tailwindcss";
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+/* Browser preview mode gets a subtle studio desk backdrop so transparent pet is easy to inspect */
+body.preview-backdrop {
+  background:
+    radial-gradient(circle at 22% 18%, rgba(255, 198, 128, 0.16), transparent 42%),
+    radial-gradient(circle at 80% 78%, rgba(99, 102, 241, 0.14), transparent 45%),
+    linear-gradient(145deg, #16181f 0%, #1d202b 52%, #13151b 100%);
+}
+
+@keyframes floatZzz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 6px) scale(0.75) rotate(-8deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(18px, -42px) scale(1.2) rotate(12deg);
+  }
+}
+
+@keyframes snotBubble {
+  0%, 100% {
+    transform: scale(0.55);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 0.95;
+  }
+}
+
+@keyframes humSway {
+  0%, 100% {
+    transform: rotate(-3.5deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(3.5deg) translateY(-4px);
+  }
+}
+
+@keyframes noteFloat {
+  0% {
+    opacity: 0;
+    transform: translate(0, 4px) scale(0.7) rotate(-10deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(16px, -46px) scale(1.15) rotate(14deg);
+  }
+}
+
+@keyframes breatheGentle {
+  0%, 100% {
+    transform: scale(1, 1) translateY(0px);
+  }
+  50% {
+    transform: scale(1.018, 0.986) translateY(2px);
+  }
+}
+
+@keyframes liftedDangle {
+  0%, 100% {
+    transform: rotate(-7deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(7deg) translateY(-3px);
+  }
+}
+
+@keyframes codingBob {
+  0%, 100% {
+    transform: translateY(0px) rotate(-0.8deg);
+  }
+  50% {
+    transform: translateY(-2.5px) rotate(0.8deg);
+  }
+}
+
+@keyframes gamingBounce {
+  0%, 100% {
+    transform: translateY(0px) rotate(-2deg) scale(1);
+  }
+  25% {
+    transform: translateY(-3px) rotate(1.5deg) scale(1.01);
+  }
+  50% {
+    transform: translateY(1px) rotate(-1deg) scale(0.99);
+  }
+  75% {
+    transform: translateY(-2px) rotate(2deg) scale(1.01);
+  }
+}
+
+@keyframes hydrateWave {
+  0%, 100% {
+    transform: rotate(-3deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(3.5deg) translateY(-4px);
+  }
+}
+
+@keyframes screenShake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-7px, 5px); }
+  40% { transform: translate(7px, -5px); }
+  60% { transform: translate(-5px, -3px); }
+  80% { transform: translate(5px, 3px); }
+}
+
+@keyframes bubblePop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes toolEquipPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.3) rotate(-24deg);
+  }
+  40% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.18) rotate(8deg);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -62%) scale(0.92) rotate(0deg);
+  }
+}
+
+@keyframes compassItemIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes alarmRingShake {
+  0%, 100% { transform: rotate(0deg); }
+  15% { transform: rotate(-14deg); }
+  30% { transform: rotate(14deg); }
+  45% { transform: rotate(-10deg); }
+  60% { transform: rotate(10deg); }
+  75% { transform: rotate(-5deg); }
+}
+
+.anim-zzz-1 { animation: floatZzz 2.6s ease-out infinite; }
+.anim-zzz-2 { animation: floatZzz 2.6s ease-out 0.85s infinite; }
+.anim-zzz-3 { animation: floatZzz 2.6s ease-out 1.7s infinite; }
+.anim-snot { animation: snotBubble 2.8s ease-in-out infinite; }
+.anim-hum { animation: humSway 1.5s ease-in-out infinite; }
+.anim-note-1 { animation: noteFloat 2.1s ease-out infinite; }
+.anim-note-2 { animation: noteFloat 2.1s ease-out 0.7s infinite; }
+.anim-note-3 { animation: noteFloat 2.1s ease-out 1.4s infinite; }
+.anim-breathe { animation: breatheGentle 3.2s ease-in-out infinite; }
+.anim-lifted { animation: liftedDangle 0.65s ease-in-out infinite; transform-origin: 50% 10%; }
+.anim-coding { animation: codingBob 0.55s ease-in-out infinite; }
+.anim-gaming { animation: gamingBounce 0.7s ease-in-out infinite; }
+.anim-hydrate { animation: hydrateWave 1.2s ease-in-out infinite; }
+.anim-shake { animation: screenShake 0.24s ease-out; }
+.anim-bubble { animation: bubblePop 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.anim-equip { animation: toolEquipPop 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.anim-compass-item { animation: compassItemIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.anim-alarm-ring { animation: alarmRingShake 0.6s ease-in-out infinite; }

@@ -1,0 +1,66 @@
+name: Release 捏捏宠 MoPet (macOS & Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  publish-tauri:
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-latest
+            rust_target: aarch64-apple-darwin
+            args: '--target aarch64-apple-darwin'
+          - platform: macos-latest
+            rust_target: x86_64-apple-darwin
+            args: '--target x86_64-apple-darwin'
+          - platform: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+            args: ''
+
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install frontend dependencies
+        run: npm install
+
+      - name: Build & Publish Tauri Release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: '捏捏宠 MoPet v__VERSION__'
+          releaseBody: |
+            ### ✨ 本次更新内容
+            - 全新中英双语品牌名 **捏捏宠 MoPet**
+            - 固定紧凑窗口（360×410）+ 原生丝滑拖动，支持自由拖到屏幕任意角落且开合罗盘零闪烁
+            - 新增「🙈 隐藏托盘」一键收纳与「💌 反馈/作者」双 Tab 弹窗（直连飞书反馈表 + 作者名片）
+            - 内置 GitHub Releases 自动检查更新与更新日志弹窗
+
+            ### 💻 下载说明（按系统选一个）
+            - **macOS (Apple Silicon M1/M2/M3/M4，macOS 11+)**：下载 `aarch64.dmg`
+            - **macOS (Intel 芯片，macOS 11+)**：下载 `x64.dmg`
+            - **Windows 10 / 11 (64位)**：下载 `x64-setup.exe` 或 `.msi`
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}
