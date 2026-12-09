@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivationGate } from './pet/ActivationGate';
 import {
   pickRandom,
-  sceneSpeechLines,
+  sceneMeta,
   type PetRoute,
   type SceneActivity,
   type ToolMode,
@@ -133,7 +133,7 @@ export function App() {
     setRoute('scene');
     setScene('lifted');
     sfx.playWake();
-    const liftedLine = pickRandom(sceneSpeechLines.lifted);
+    const liftedLine = pickRandom(sceneMeta.lifted.lines);
     setInstantSpeech((prev) => ({ text: liftedLine, seq: (prev?.seq ?? 0) + 1 }));
 
     if (isTauri) {
