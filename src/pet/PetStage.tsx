@@ -38,6 +38,7 @@ type Props = {
   categorizedLines?: CategorizedLine[];
   instantSpeech?: { text: string; seq: number } | null;
   welcomeMessage?: string;
+  assetOverrides?: Record<string, string>;
   pomodoro: PomodoroState;
   compassOpen: boolean;
   onSceneChange: (next: SceneActivity) => void;
@@ -90,6 +91,7 @@ export function PetStage({
   categorizedLines = [],
   instantSpeech,
   welcomeMessage,
+  assetOverrides,
   pomodoro,
   compassOpen,
   onSceneChange,
@@ -267,6 +269,35 @@ export function PetStage({
       engineRef.current = null;
     };
   }, []);
+
+  // Apply persistent client character pack overrides (survives shared engine updates!)
+  useEffect(() => {
+    if (!assetOverrides || Object.keys(assetOverrides).length === 0) return;
+    let cancelled = false;
+    (Object.keys(defaultSceneSprites) as SceneActivity[]).forEach((act) => {
+      const override = assetOverrides[defaultSceneSprites[act]];
+      if (!override) return;
+      loadImg(override).then((img) => {
+        if (!cancelled && img) sceneEngineRef.current?.setImage(act, img);
+      });
+    });
+    (Object.keys(defaultFaces) as FaceKey[]).forEach((k) => {
+      const override = assetOverrides[defaultFaces[k].src];
+      if (!override) return;
+      loadImg(override).then((img) => {
+        if (cancelled || !img) return;
+        defaultImagesRef.current.set(k, img);
+        availableRef.current.add(k);
+        engineRef.current?.registerImage(k, img);
+        if (k === 'base' || k === currentFaceRef.current) {
+          engineRef.current?.setFace(currentFaceRef.current);
+        }
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [assetOverrides]);
 
   // Sync canvas dimensions on size change
   useEffect(() => {

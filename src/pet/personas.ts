@@ -18,6 +18,7 @@ export const speechFreqMeta: Record<SpeechFreqId, { label: string; short: string
 };
 
 export type AuthorPetConfig = {
+  packId?: string;
   petName: string;
   ownerName: string;
   version: string;
@@ -34,9 +35,10 @@ export type AuthorPetConfig = {
 };
 
 export const defaultAuthorConfig: AuthorPetConfig = {
-  petName: 'Ethan 小桌宠',
+  packId: 'default',
+  petName: '捏捏宠 MoPet',
   ownerName: '你',
-  version: '0.1.4',
+  version: '0.1.5',
   defaultPersona: 'work',
   welcomeMessage: '嗨！今天也在工位陪你，累了就捏捏我的脸~',
   authorSignature: '定制自 · 小红书 @Ethan桌宠工坊',

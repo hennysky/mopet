@@ -1,6 +1,8 @@
 use hmac::{Hmac, Mac};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+use std::fs;
 use std::process::Command;
 use std::time::{Duration, Instant};
 use tauri::{
@@ -364,6 +366,44 @@ fn set_click_through(window: WebviewWindow, ignore: bool) -> Result<(), String> 
         .map_err(|e| e.to_string())
 }
 
+#[derive(Serialize, Deserialize)]
+struct PersistentPackPayload {
+    pack_id: String,
+    pet_json: String,
+    assets: HashMap<String, String>,
+}
+
+#[tauri::command]
+fn read_persistent_pack(app: tauri::AppHandle) -> Result<Option<PersistentPackPayload>, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("character_pack");
+    let meta_path = dir.join("pack.json");
+    if !meta_path.exists() {
+        return Ok(None);
+    }
+    let raw = fs::read_to_string(&meta_path).map_err(|e| e.to_string())?;
+    let payload: PersistentPackPayload = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+    Ok(Some(payload))
+}
+
+#[tauri::command]
+fn save_persistent_pack(
+    app: tauri::AppHandle,
+    pack_id: String,
+    pet_json: String,
+    assets: HashMap<String, String>,
+) -> Result<(), String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("character_pack");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let payload = PersistentPackPayload {
+        pack_id,
+        pet_json,
+        assets,
+    };
+    let serialized = serde_json::to_string(&payload).map_err(|e| e.to_string())?;
+    fs::write(dir.join("pack.json"), serialized).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[tauri::command]
 fn hide_to_tray(window: WebviewWindow) -> Result<(), String> {
     window.hide().map_err(|e| e.to_string())
@@ -455,6 +495,8 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
             set_click_through,
+            read_persistent_pack,
+            save_persistent_pack,
             hide_to_tray,
             resize_pet_window,
             get_device_code,

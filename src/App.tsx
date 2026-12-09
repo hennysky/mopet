@@ -18,6 +18,7 @@ import {
   type FeedbackTab,
 } from './pet/FeedbackAboutModal';
 import { GuideModal } from './pet/GuideModal';
+import { resolveCharacterPack, type AssetOverrides } from './pet/packStore';
 import {
   defaultAuthorConfig,
   loadAuthorPetConfig,
@@ -80,6 +81,7 @@ export function App() {
   const saved = useRef(readPrefs()).current;
 
   const [authorConfig, setAuthorConfig] = useState<AuthorPetConfig>(defaultAuthorConfig);
+  const [assetOverrides, setAssetOverrides] = useState<AssetOverrides>({});
   const [activated, setActivated] = useState(true);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
@@ -166,25 +168,30 @@ export function App() {
     }
   };
 
-  // Load author commercial pet.json config & silently check GitHub Releases for updates
+  // Load author commercial pet.json config, resolve persistent client character pack, & silently check updates
   useEffect(() => {
-    loadAuthorPetConfig().then((cfg) => {
-      setAuthorConfig(cfg);
-      if (cfg.requireActivation) {
-        setActivated(false);
-      }
-      if (!saved.persona && cfg.defaultPersona) {
-        setPersona(cfg.defaultPersona);
-      }
-      if (cfg.updateCheckUrl) {
-        checkForUpdate(cfg.version, cfg.updateCheckUrl).then((info) => {
-          if (info) {
-            setUpdateInfo(info);
-            setUpdateModalOpen(true);
-          }
-        });
-      }
-    });
+    loadAuthorPetConfig()
+      .then((bundledCfg) => resolveCharacterPack(bundledCfg))
+      .then(({ config: cfg, assetOverrides: overrides }) => {
+        setAuthorConfig(cfg);
+        if (Object.keys(overrides).length > 0) {
+          setAssetOverrides(overrides);
+        }
+        if (cfg.requireActivation) {
+          setActivated(false);
+        }
+        if (!saved.persona && cfg.defaultPersona) {
+          setPersona(cfg.defaultPersona);
+        }
+        if (cfg.updateCheckUrl) {
+          checkForUpdate(cfg.version, cfg.updateCheckUrl).then((info) => {
+            if (info) {
+              setUpdateInfo(info);
+              setUpdateModalOpen(true);
+            }
+          });
+        }
+      });
   }, [saved.persona]);
 
   useEffect(() => {
@@ -407,6 +414,7 @@ export function App() {
           categorizedLines={userLines}
           instantSpeech={instantSpeech}
           welcomeMessage={showOnboardingBubble ? undefined : authorConfig.welcomeMessage}
+          assetOverrides={assetOverrides}
           pomodoro={pomodoro}
           compassOpen={compassOpen}
           onSceneChange={setScene}
