@@ -451,6 +451,8 @@ fn toggle_pet_window(app: &tauri::AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
             set_click_through,
             hide_to_tray,
@@ -473,6 +475,10 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
+            // Live cleanly in macOS top Menu Bar / Tray instead of occupying a permanent Dock slot
+            #[cfg(target_os = "macos")]
+            let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+
             let toggle_item =
                 MenuItem::with_id(app, "toggle", "显示 / 隐藏桌宠 (Boss Key)", true, None::<&str>)?;
             let bighead_item =
