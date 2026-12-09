@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivationGate } from './pet/ActivationGate';
 import {
+  pickRandom,
+  sceneSpeechLines,
   type PetRoute,
   type SceneActivity,
   type ToolMode,
@@ -120,6 +122,49 @@ export function App() {
   });
 
   const [previewPos, setPreviewPos] = useState({ x: 0, y: 0 });
+  const preMoveStateRef = useRef<{ route: PetRoute; scene: SceneActivity } | null>(null);
+
+  const handleStartMovePet = () => {
+    if (!preMoveStateRef.current) {
+      preMoveStateRef.current = { route, scene };
+    }
+    clearCompassTimers();
+    setCompassOpen(false);
+    setRoute('scene');
+    setScene('lifted');
+    sfx.playWake();
+    const liftedLine = pickRandom(sceneSpeechLines.lifted);
+    setInstantSpeech((prev) => ({ text: liftedLine, seq: (prev?.seq ?? 0) + 1 }));
+
+    if (isTauri) {
+      // macOS/Windows native startDragging() suppresses web pointer events while dragging
+      // and fires pointerup/mouseup/pointermove the instant the user drops the window.
+      let cleaned = false;
+      const finish = () => {
+        if (cleaned) return;
+        cleaned = true;
+        window.removeEventListener('pointerup', finish);
+        window.removeEventListener('mouseup', finish);
+        window.removeEventListener('pointermove', finish);
+        handleEndMovePet();
+      };
+      window.setTimeout(() => {
+        if (cleaned) return;
+        window.addEventListener('pointerup', finish, { once: true });
+        window.addEventListener('mouseup', finish, { once: true });
+        window.addEventListener('pointermove', finish, { once: true });
+      }, 280);
+    }
+  };
+
+  const handleEndMovePet = () => {
+    const prev = preMoveStateRef.current;
+    preMoveStateRef.current = null;
+    if (prev) {
+      setRoute(prev.route);
+      setScene(prev.scene === 'lifted' ? 'coding' : prev.scene);
+    }
+  };
 
   // Load author commercial pet.json config & silently check GitHub Releases for updates
   useEffect(() => {
@@ -423,6 +468,8 @@ export function App() {
             onHideToTray={handleHideToTray}
             onCheckUpdate={handleManualCheckUpdate}
             onMoveWindowDelta={handleMoveWindowDelta}
+            onStartMovePet={handleStartMovePet}
+            onEndMovePet={handleEndMovePet}
             onClose={() => setCompassOpen(false)}
             onPointerEnterCompass={clearCompassTimers}
             onPointerLeaveCompass={handlePointerLeavePet}
