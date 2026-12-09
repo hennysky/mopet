@@ -860,7 +860,7 @@ export function PetStage({
           {pomodoro.ringing ? (
             <button
               onClick={onDismissAlarm}
-              className="flex items-center gap-2 whitespace-nowrap rounded-full border border-rose-300/60 bg-slate-950/92 px-4 py-1.5 text-xs font-semibold text-white shadow-[0_0_24px_rgba(244,63,94,0.55)] backdrop-blur-xl transition hover:scale-105 hover:border-rose-300"
+              className="flex items-center gap-2 whitespace-nowrap rounded-full border border-rose-300/60 bg-slate-950/92 px-4 py-1.5 text-xs font-semibold text-white shadow-[0_0_24px_rgba(244,63,94,0.55)] backdrop-blur-none transition hover:scale-105 hover:border-rose-300"
             >
               <span className="anim-alarm-ring inline-block text-sm">⏰</span>
               <span>时间到，起来喝口水吧</span>
@@ -893,7 +893,7 @@ export function PetStage({
       {speech && !compassOpen && !suppressSpeech && (
         <div
           style={{ top: Math.max(4, stageOffset - 56) }}
-          className="anim-bubble pointer-events-none absolute left-1/2 z-40 min-w-[140px] max-w-[300px] whitespace-normal rounded-2xl border border-amber-200/30 bg-slate-950/92 px-4 py-2 text-center text-[14px] font-medium leading-[1.55] tracking-[0.01em] text-slate-50 shadow-[0_10px_30px_rgba(0,0,0,0.55)] backdrop-blur-xl"
+          className="anim-bubble pointer-events-none absolute left-1/2 z-40 min-w-[140px] max-w-[300px] whitespace-normal rounded-2xl border border-amber-200/30 bg-slate-950/92 px-4 py-2 text-center text-[14px] font-medium leading-[1.55] tracking-[0.01em] text-slate-50 shadow-[0_10px_30px_rgba(0,0,0,0.55)] backdrop-blur-none"
         >
           {speech}
           <span className="absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-r border-b border-amber-200/30 bg-slate-950/92" />
@@ -913,6 +913,7 @@ export function PetStage({
 
       {/* ROUTE 1: BIG-HEAD DEFORMABLE WEBGL2 CANVAS */}
       <div
+        style={{ transform: 'translateZ(0)', willChange: 'transform' }}
         className={`absolute inset-0 transition-opacity duration-200 ${
           route === 'bighead' ? 'opacity-100' : 'pointer-events-none opacity-0'
         } ${bigHeadAnimClass}`}
@@ -1087,7 +1088,7 @@ export function PetStage({
           style={{ bottom: pomodoro.totalSec > 0 ? Math.max(46, stageOffset - 4) : Math.max(14, stageOffset - 36) }}
           className="absolute left-1/2 z-40 -translate-x-1/2"
         >
-          <div className="flex items-center gap-2 whitespace-nowrap rounded-full border border-white/20 bg-slate-950/88 py-1 pl-3 pr-1.5 text-xs text-slate-100 shadow-xl backdrop-blur-xl">
+          <div className="flex items-center gap-2 whitespace-nowrap rounded-full border border-white/20 bg-slate-950/88 py-1 pl-3 pr-1.5 text-xs text-slate-100 shadow-xl backdrop-blur-none">
             <span>⚡ 闪身步</span>
             {dodgeCount > 0 && (
               <span className="font-mono text-[11px] text-sky-300">连闪 {dodgeCount} 次</span>
@@ -1114,7 +1115,7 @@ export function PetStage({
           style={{ bottom: pomodoro.totalSec > 0 ? Math.max(46, stageOffset - 4) : Math.max(14, stageOffset - 36) }}
           className="absolute left-1/2 z-40 -translate-x-1/2"
         >
-          <div className="flex items-center gap-2 whitespace-nowrap rounded-full border border-white/20 bg-slate-950/86 py-1 pl-3 pr-1.5 text-xs text-slate-100 shadow-xl backdrop-blur-xl">
+          <div className="flex items-center gap-2 whitespace-nowrap rounded-full border border-white/20 bg-slate-950/86 py-1 pl-3 pr-1.5 text-xs text-slate-100 shadow-xl backdrop-blur-none">
             <span>{toolMeta[tool].emoji}</span>
             <span className="font-medium">{toolMeta[tool].label}</span>
             <button

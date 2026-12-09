@@ -132,13 +132,14 @@ export function RadialCompass({
 
   useEffect(() => {
     if (!open) {
-      setLevel('root');
-      setSettingsSub('none');
       setMovingPet(false);
+      const t = window.setTimeout(() => {
+        setLevel('root');
+        setSettingsSub('none');
+      }, 210);
+      return () => window.clearTimeout(t);
     }
   }, [open]);
-
-  if (!open) return null;
 
   const switchLevel = (next: CompassLevel) => {
     sfx.playTick();
@@ -386,32 +387,46 @@ export function RadialCompass({
 
   return (
     <div
-      onPointerDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => {
+        if (open) e.stopPropagation();
+      }}
       className="pointer-events-none absolute inset-0 z-40"
     >
       <div
-        onPointerEnter={onPointerEnterCompass}
-        onPointerLeave={onPointerLeaveCompass}
-        onPointerDown={(e) => e.stopPropagation()}
+        onPointerEnter={open ? onPointerEnterCompass : undefined}
+        onPointerLeave={open ? onPointerLeaveCompass : undefined}
+        onPointerDown={(e) => {
+          if (open) e.stopPropagation();
+        }}
         style={{
           width: hitDiameter,
           height: hitDiameter,
         }}
-        className="pointer-events-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+        className={`${
+          open ? 'pointer-events-auto' : 'pointer-events-none'
+        } absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full`}
       >
+        {/* Flower Halo Ring — blooms smoothly out from center and folds back in (zero backdrop-blur for WKWebView) */}
         <div
           style={{
             width: radius * 2,
             height: radius * 2,
+            transform: open
+              ? 'translate3d(-50%, -50%, 0) scale(1) rotate(0deg)'
+              : 'translate3d(-50%, -50%, 0) scale(0.24) rotate(-24deg)',
+            opacity: open ? 1 : 0,
+            transition: open
+              ? 'transform 340ms cubic-bezier(0.34, 1.32, 0.64, 1), opacity 220ms ease-out'
+              : 'transform 190ms cubic-bezier(0.4, 0, 0.2, 1), opacity 160ms ease-in',
           }}
-          className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border transition-all duration-200 ${
+          className={`pointer-events-none absolute left-1/2 top-1/2 rounded-full border ${
             level === 'root'
-              ? 'border-white/20 bg-slate-950/12 shadow-[0_0_32px_rgba(15,23,42,0.28)]'
-              : 'border-amber-300/40 bg-slate-950/28 shadow-[0_0_40px_rgba(15,23,42,0.42)] backdrop-blur-[2px]'
+              ? 'border-white/25 bg-[#0d111a]/22 shadow-[0_0_28px_rgba(15,23,42,0.32)]'
+              : 'border-amber-300/45 bg-[#0d111a]/42 shadow-[0_0_36px_rgba(15,23,42,0.48)]'
           }`}
         />
 
-        {/* Compact corner Close button integrated on the outer rim (zero bottom bloat) */}
+        {/* Compact corner Close button — blooms out from center */}
         <button
           type="button"
           title="关闭罗盘"
@@ -421,15 +436,24 @@ export function RadialCompass({
             onClose();
           }}
           style={{
-            left: `calc(50% + ${closeX.toFixed(1)}px)`,
-            top: `calc(50% + ${closeY.toFixed(1)}px)`,
+            left: '50%',
+            top: '50%',
+            transform: open
+              ? `translate3d(calc(-50% + ${closeX.toFixed(1)}px), calc(-50% + ${closeY.toFixed(1)}px), 0) scale(1)`
+              : 'translate3d(-50%, -50%, 0) scale(0.2)',
+            opacity: open ? 1 : 0,
+            transition: open
+              ? 'transform 320ms cubic-bezier(0.34, 1.38, 0.64, 1) 120ms, opacity 200ms ease-out 100ms'
+              : 'transform 160ms cubic-bezier(0.4, 0, 0.2, 1), opacity 140ms ease-in',
           }}
-          className="anim-compass-item pointer-events-auto absolute z-50 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-slate-950/88 text-xs font-bold text-slate-300 shadow-lg backdrop-blur-xl transition hover:scale-110 hover:border-rose-300/70 hover:text-white active:scale-95"
+          className={`${
+            open ? 'pointer-events-auto' : 'pointer-events-none'
+          } absolute z-50 flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-[#0f1420]/94 text-xs font-bold text-slate-300 shadow-lg hover:border-rose-300/70 hover:text-white active:scale-95`}
         >
           ✕
         </button>
 
-        {/* Center Back Button ONLY on Level 2 (Level 1 center stays 100% open & clean!) */}
+        {/* Center Back Button ONLY on Level 2 */}
         {level !== 'root' && (
           <button
             key={`back-${level}`}
@@ -439,7 +463,20 @@ export function RadialCompass({
               e.stopPropagation();
               runGuarded(() => switchLevel('root'));
             }}
-            className="anim-compass-item pointer-events-auto absolute left-1/2 top-1/2 z-50 flex h-[54px] w-[54px] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border border-white/35 bg-slate-950/88 text-white shadow-2xl backdrop-blur-xl transition-transform duration-150 hover:scale-110 hover:border-amber-300/75 active:scale-95"
+            style={{
+              left: '50%',
+              top: '50%',
+              transform: open
+                ? 'translate3d(-50%, -50%, 0) scale(1)'
+                : 'translate3d(-50%, -50%, 0) scale(0.25)',
+              opacity: open ? 1 : 0,
+              transition: open
+                ? 'transform 260ms cubic-bezier(0.34, 1.4, 0.64, 1), opacity 180ms ease-out'
+                : 'transform 160ms ease-in, opacity 140ms ease-in',
+            }}
+            className={`${
+              open ? 'pointer-events-auto' : 'pointer-events-none'
+            } absolute z-50 flex h-[54px] w-[54px] flex-col items-center justify-center rounded-full border border-white/35 bg-[#0f1420]/95 text-white shadow-2xl hover:border-amber-300/75`}
           >
             <span className="text-base leading-none">↩️</span>
             <span className="mt-0.5 text-[10px] font-bold leading-none text-amber-200">返回</span>
@@ -449,11 +486,22 @@ export function RadialCompass({
           </button>
         )}
 
-        {/* Radial Nodes */}
+        {/* Radial Flower-Bloom Petal Nodes */}
         {nodes.map((node, i) => {
           const angle = (Math.PI * 2 * i) / nodes.length - Math.PI / 2;
           const x = Math.cos(angle) * radius;
           const y = Math.sin(angle) * radius;
+          const petalStyle = {
+            left: '50%',
+            top: '50%',
+            transform: open
+              ? `translate3d(calc(-50% + ${x.toFixed(1)}px), calc(-50% + ${y.toFixed(1)}px), 0) scale(1) rotate(0deg)`
+              : 'translate3d(-50%, -50%, 0) scale(0.2) rotate(-22deg)',
+            opacity: open ? 1 : 0,
+            transition: open
+              ? `transform 340ms cubic-bezier(0.34, 1.42, 0.64, 1) ${i * 26}ms, opacity 200ms ease-out ${i * 22}ms, background-color 150ms, border-color 150ms`
+              : 'transform 180ms cubic-bezier(0.4, 0, 0.2, 1), opacity 140ms ease-in',
+          };
 
           if (node.isDragHandle) {
             return (
@@ -493,20 +541,18 @@ export function RadialCompass({
                   moveDragRef.current = null;
                   setMovingPet(false);
                 }}
-                style={{
-                  left: `calc(50% + ${x.toFixed(1)}px)`,
-                  top: `calc(50% + ${y.toFixed(1)}px)`,
-                  animationDelay: `${i * 20}ms`,
-                }}
-                className={`anim-compass-item pointer-events-auto absolute flex h-[52px] w-[52px] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border text-center shadow-xl backdrop-blur-xl transition-all duration-150 touch-none ${
+                style={petalStyle}
+                className={`${
+                  open ? 'pointer-events-auto' : 'pointer-events-none'
+                } absolute flex h-[52px] w-[52px] flex-col items-center justify-center rounded-full border text-center shadow-xl touch-none ${
                   movingPet
-                    ? 'cursor-grabbing scale-110 border-amber-300 bg-amber-400 text-slate-950'
-                    : 'cursor-grab border-white/25 bg-slate-950/88 text-white hover:scale-110 hover:border-amber-300/70'
+                    ? 'cursor-grabbing border-amber-300 bg-amber-400 text-slate-950'
+                    : 'cursor-grab border-white/25 bg-[#0f1420]/94 text-white hover:border-amber-300/70'
                 }`}
               >
                 <span className="text-base leading-none">{node.emoji}</span>
                 <span className="mt-1 text-[9px] font-semibold leading-none tracking-tight opacity-95">
-                  {node.label}
+                  {movingPet ? '拖动中' : node.label}
                 </span>
               </div>
             );
@@ -521,15 +567,13 @@ export function RadialCompass({
                 e.stopPropagation();
                 runGuarded(node.onClick);
               }}
-              style={{
-                left: `calc(50% + ${x.toFixed(1)}px)`,
-                top: `calc(50% + ${y.toFixed(1)}px)`,
-                animationDelay: `${i * 20}ms`,
-              }}
-              className={`anim-compass-item pointer-events-auto absolute flex h-[52px] w-[52px] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border text-center shadow-xl backdrop-blur-xl transition-all duration-150 hover:scale-115 hover:shadow-amber-400/20 active:scale-95 ${
+              style={petalStyle}
+              className={`${
+                open ? 'pointer-events-auto' : 'pointer-events-none'
+              } absolute flex h-[52px] w-[52px] flex-col items-center justify-center rounded-full border text-center shadow-xl ${
                 node.active
                   ? 'border-amber-300/85 bg-white text-slate-950 shadow-amber-400/30'
-                  : 'border-white/25 bg-slate-950/88 text-white hover:border-white/55 hover:bg-slate-900'
+                  : 'border-white/25 bg-[#0f1420]/94 text-white hover:border-white/55 hover:bg-slate-900'
               }`}
             >
               <span className="text-base leading-none">{node.emoji}</span>
@@ -542,7 +586,7 @@ export function RadialCompass({
       </div>
 
       {/* Bottom Floating Sub-Panel pinned cleanly inside compact 360x410 window */}
-      {(hasSubPanel || level === 'settings') && (
+      {open && (hasSubPanel || level === 'settings') && (
         <div
           onPointerEnter={onPointerEnterCompass}
           onPointerLeave={onPointerLeaveCompass}
@@ -550,7 +594,7 @@ export function RadialCompass({
           className="pointer-events-auto fixed bottom-2 left-1/2 z-50 flex max-w-[344px] -translate-x-1/2 flex-col items-center gap-1"
         >
           {level === 'timer' && (
-            <div className="flex items-center gap-1.5 whitespace-nowrap rounded-2xl border border-white/20 bg-slate-950/94 px-3 py-2 text-xs text-white shadow-2xl backdrop-blur-xl">
+            <div className="flex items-center gap-1.5 whitespace-nowrap rounded-2xl border border-white/20 bg-slate-950/94 px-3 py-2 text-xs text-white shadow-2xl bg-[#0f1420]/95">
               <span className="text-[11px] text-slate-300">自定义</span>
               <input
                 type="number"
@@ -587,7 +631,7 @@ export function RadialCompass({
           )}
 
           {level === 'settings' && settingsSub === 'freq' && (
-            <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-white/20 bg-slate-950/94 px-3.5 py-2.5 text-xs text-white shadow-2xl backdrop-blur-xl">
+            <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-white/20 bg-slate-950/94 px-3.5 py-2.5 text-xs text-white shadow-2xl bg-[#0f1420]/95">
               <div className="text-[11px] text-slate-300">
                 主动冒泡频率：<span className="font-semibold text-amber-200">{speechFreqMeta[speechFreq].label}</span>
               </div>
@@ -617,7 +661,7 @@ export function RadialCompass({
           )}
 
           {level === 'settings' && settingsSub === 'copy' && (
-            <div className="flex w-[310px] flex-col gap-2 rounded-2xl border border-white/20 bg-slate-950/94 p-3 text-xs text-white shadow-2xl backdrop-blur-xl">
+            <div className="flex w-[310px] flex-col gap-2 rounded-2xl border border-white/20 bg-slate-950/94 p-3 text-xs text-white shadow-2xl bg-[#0f1420]/95">
               <div className="flex items-center gap-1.5">
                 <input
                   type="text"
@@ -687,7 +731,7 @@ export function RadialCompass({
           )}
 
           {level === 'settings' && settingsSub === 'size' && (
-            <div className="flex items-center gap-2.5 whitespace-nowrap rounded-2xl border border-white/20 bg-slate-950/94 px-3.5 py-2 text-xs text-white shadow-2xl backdrop-blur-xl">
+            <div className="flex items-center gap-2.5 whitespace-nowrap rounded-2xl border border-white/20 bg-slate-950/94 px-3.5 py-2 text-xs text-white shadow-2xl bg-[#0f1420]/95">
               <span className="text-[11px] text-slate-300">小</span>
               <input
                 type="range"
@@ -713,7 +757,7 @@ export function RadialCompass({
           )}
 
           {level === 'settings' && (
-            <div className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-slate-950/88 px-2.5 py-1 text-[10px] text-slate-300 shadow-lg backdrop-blur-xl">
+            <div className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-slate-950/88 px-2.5 py-1 text-[10px] text-slate-300 shadow-lg bg-[#0f1420]/95">
               <span className="font-mono text-slate-400">v{appVersion}</span>
               <span className="text-slate-600">·</span>
               <span>{rankLabel} {hits}次</span>
