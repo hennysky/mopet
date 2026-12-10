@@ -512,9 +512,9 @@ fn move_window_by(window: WebviewWindow, dx: f64, dy: f64) -> Result<(), String>
                 max_my = max_my.max(mp.y + ms.height as i32);
             }
             // Allow transparent outer window margin past monitor edges so the pet sits flush against corners/edges
-            let over_x = (95.0 * scale).round() as i32;
-            let over_bottom = (105.0 * scale).round() as i32;
-            let over_top = (75.0 * scale).round() as i32;
+            let over_x = (85.0 * scale).round() as i32;
+            let over_bottom = (88.0 * scale).round() as i32;
+            let over_top = (60.0 * scale).round() as i32;
             let min_x = min_mx - over_x;
             let max_x = max_mx - (size.width as i32) + over_x;
             let min_y = min_my - over_top;

@@ -149,8 +149,8 @@ export function RadialCompass({
     fn();
   };
 
-  const radius = Math.min(118, Math.max(94, Math.round(petSize * 0.56)));
-  const hitDiameter = radius * 2 + 78;
+  const radius = Math.min(112, Math.max(90, Math.round(petSize * 0.53)));
+  const hitDiameter = radius * 2 + 72;
   const sizePercent = Math.round((petSize / 210) * 100);
 
   let nodes: CompassNode[] = [];
@@ -418,7 +418,7 @@ export function RadialCompass({
 
   // Compact top-right corner close badge tucked cleanly between 12 and 1:30 o'clock (never overlaps 8-node ring!)
   const closeAngle = -Math.PI / 7.5;
-  const closeDist = radius + 40;
+  const closeDist = radius + 34;
   const closeX = Math.cos(closeAngle) * closeDist;
   const closeY = Math.sin(closeAngle) * closeDist;
 

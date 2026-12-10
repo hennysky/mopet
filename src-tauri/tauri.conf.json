@@ -15,8 +15,8 @@
       {
         "label": "main",
         "title": "捏捏宠 MoPet",
-        "width": 360,
-        "height": 410,
+        "width": 340,
+        "height": 336,
         "resizable": false,
         "fullscreen": false,
         "decorations": false,

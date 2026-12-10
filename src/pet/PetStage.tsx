@@ -208,8 +208,8 @@ export function PetStage({
     window.setTimeout(() => setShaking(false), 260);
   };
 
-  // Compact transparent padding around pet so it fits cleanly inside 360x410 without resizing
-  const canvasBox = Math.round(petSize * 1.72);
+  // Compact transparent padding around pet so it fits cleanly inside 340x336 & sits close to screen top
+  const canvasBox = Math.min(330, Math.round(petSize * 1.52));
   const stageOffset = Math.round((canvasBox - petSize) / 2);
 
   // Initialize Big-Head WebGL2 engine + Weapon VFX + 60fps Multi-Bone Scene Engine

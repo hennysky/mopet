@@ -503,31 +503,31 @@ export function App() {
             onPointerLeaveCompass={handlePointerLeavePet}
           />
 
-          {/* Move Mode Persistent Bubble + Done Button */}
-          {moveMode && !compassOpen && (
-            <>
-              {!isDraggingMove && (
-                <div className="anim-bubble pointer-events-none absolute left-1/2 top-4 z-50 flex w-[252px] flex-col items-center gap-0.5 rounded-2xl border border-amber-300/60 bg-[#0f1420]/96 px-4 py-2.5 text-center shadow-2xl">
-                  <div className="text-[14px] font-bold text-amber-200">✋ 长按我进行挪动</div>
-                  <div className="text-[11px] text-slate-300">可一直拖到屏幕最边缘和左下角</div>
-                  <span className="absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-r border-b border-amber-300/60 bg-[#0f1420]/96" />
-                </div>
-              )}
-              <div className="absolute bottom-5 left-1/2 z-50 -translate-x-1/2">
-                <button
-                  type="button"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleExitMoveMode();
-                  }}
-                  className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-300/75 bg-amber-400 px-4 py-1.5 text-xs font-bold text-slate-950 shadow-[0_8px_24px_rgba(251,191,36,0.45)] transition hover:bg-amber-300 active:scale-95"
-                >
-                  <span>✅</span>
-                  <span>放好了</span>
-                </button>
+          {/* Move Mode Persistent Top Pill (always above head so NEVER clipped even at screen bottom!) */}
+          {moveMode && !compassOpen && !isDraggingMove && (
+            <div className="anim-bubble absolute left-1/2 top-1.5 z-50 flex items-center gap-2 whitespace-nowrap rounded-2xl border border-amber-300/65 bg-[#0f1420]/96 py-2 pl-3.5 pr-2 shadow-2xl">
+              <div className="flex flex-col text-left">
+                <span className="text-[13px] font-bold leading-tight text-amber-200">
+                  ✋ 长按我进行挪动
+                </span>
+                <span className="mt-0.5 text-[10px] leading-tight text-slate-300">
+                  可紧贴屏幕四边和角落
+                </span>
               </div>
-            </>
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleExitMoveMode();
+                }}
+                className="flex items-center gap-1 whitespace-nowrap rounded-xl border border-amber-300/75 bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 shadow-[0_4px_16px_rgba(251,191,36,0.45)] transition hover:bg-amber-300 active:scale-95"
+              >
+                <span>✅</span>
+                <span>放好了</span>
+              </button>
+              <span className="pointer-events-none absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-r border-b border-amber-300/65 bg-[#0f1420]/96" />
+            </div>
           )}
 
           {showOnboardingBubble && !compassOpen && (
