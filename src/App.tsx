@@ -126,7 +126,7 @@ export function App() {
   const [previewPos, setPreviewPos] = useState({ x: 0, y: 0 });
   const preMoveStateRef = useRef<{ route: PetRoute; scene: SceneActivity } | null>(null);
 
-  const handleStartMovePet = () => {
+  const handleStartMovePet = (pointerId: number, startScreenX: number, startScreenY: number) => {
     if (!preMoveStateRef.current) {
       preMoveStateRef.current = { route, scene };
     }
@@ -138,25 +138,30 @@ export function App() {
     const liftedLine = pickRandom(sceneMeta.lifted.lines);
     setInstantSpeech((prev) => ({ text: liftedLine, seq: (prev?.seq ?? 0) + 1 }));
 
-    if (isTauri) {
-      // macOS/Windows native startDragging() suppresses web pointer events while dragging
-      // and fires pointerup/mouseup/pointermove the instant the user drops the window.
-      let cleaned = false;
-      const finish = () => {
-        if (cleaned) return;
-        cleaned = true;
-        window.removeEventListener('pointerup', finish);
-        window.removeEventListener('mouseup', finish);
-        window.removeEventListener('pointermove', finish);
-        handleEndMovePet();
-      };
-      window.setTimeout(() => {
-        if (cleaned) return;
-        window.addEventListener('pointerup', finish, { once: true });
-        window.addEventListener('mouseup', finish, { once: true });
-        window.addEventListener('pointermove', finish, { once: true });
-      }, 280);
-    }
+    // Continuous window-level drag tracking using screenX/screenY so the lifted
+    // dangling animation stays alive for the ENTIRE drag until mouse release!
+    let lastX = startScreenX;
+    let lastY = startScreenY;
+    const onMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      const dx = ev.screenX - lastX;
+      const dy = ev.screenY - lastY;
+      lastX = ev.screenX;
+      lastY = ev.screenY;
+      if (dx !== 0 || dy !== 0) {
+        handleMoveWindowDelta(dx, dy);
+      }
+    };
+    const onUp = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      handleEndMovePet();
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   };
 
   const handleEndMovePet = () => {

@@ -69,7 +69,7 @@ type Props = {
   onHideToTray: () => void;
   onCheckUpdate: () => void;
   onMoveWindowDelta?: (dx: number, dy: number) => void;
-  onStartMovePet?: () => void;
+  onStartMovePet?: (pointerId: number, screenX: number, screenY: number) => void;
   onEndMovePet?: () => void;
   onClose: () => void;
   onPointerEnterCompass: () => void;
@@ -515,21 +515,7 @@ export function RadialCompass({
                 onPointerDown={(e) => {
                   e.stopPropagation();
                   e.preventDefault();
-                  const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-                  onStartMovePet?.();
-                  if (isTauri) {
-                    setMovingPet(true);
-                    import('@tauri-apps/api/window')
-                      .then(({ getCurrentWindow }) => getCurrentWindow().startDragging())
-                      .catch(() => {})
-                      .finally(() => {
-                        setMovingPet(false);
-                      });
-                    return;
-                  }
-                  (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-                  moveDragRef.current = { pointerId: e.pointerId, lastX: e.screenX, lastY: e.screenY };
-                  setMovingPet(true);
+                  onStartMovePet?.(e.pointerId, e.screenX, e.screenY);
                 }}
                 onPointerMove={(e) => {
                   if (!moveDragRef.current || moveDragRef.current.pointerId !== e.pointerId) return;

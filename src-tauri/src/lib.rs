@@ -93,7 +93,11 @@ fn run_osascript(script: &str) -> Option<String> {
 
 #[cfg(target_os = "macos")]
 fn parse_song_title(raw: &str, app_label: &str) -> Option<(String, String)> {
-    let mut cleaned = raw.trim().to_string();
+    let mut cleaned = raw
+        .trim()
+        .trim_start_matches(['▶', '►', '♫', '♪', '🎵', '🎶', ' '])
+        .trim()
+        .to_string();
     for suffix in [
         " - QQ音乐",
         " - 网易云音乐",
@@ -106,6 +110,7 @@ fn parse_song_title(raw: &str, app_label: &str) -> Option<(String, String)> {
         " - Safari",
         " | QQ音乐",
         "｜QQ音乐",
+        "_哔哩哔哩_bilibili",
     ] {
         if let Some(stripped) = cleaned.strip_suffix(suffix) {
             cleaned = stripped.trim().to_string();
@@ -188,29 +193,29 @@ fn detect_now_playing() -> Option<(String, String, String)> {
             }
         }
     }
-    // 4. Web Music Players in Chrome / Edge / Safari (QQ音乐网页版 / 网易云网页版 / YouTube Music / Spotify Web)
+    // 4. Web Music Players in Chrome / Edge (collect ALL matching tabs so homepage tab never shadows player tab!)
     for browser in ["Google Chrome", "Microsoft Edge"] {
         if is_process_running(browser) {
             let script = format!(
                 r#"tell application "{}"
-                    set res to ""
+                    set out to ""
                     repeat with w in windows
                         repeat with t in tabs of w
                             set u to URL of t
                             if u contains "y.qq.com" or u contains "music.163.com" or u contains "music.youtube.com" or u contains "open.spotify.com" or u contains "music.douyin.com" then
-                                set res to title of t
-                                exit repeat
+                                set out to out & (title of t) & "|||"
                             end if
                         end repeat
-                        if res is not "" then exit repeat
                     end repeat
-                    return res
+                    return out
                 end tell"#,
                 browser
             );
-            if let Some(tab_title) = run_osascript(&script) {
-                if let Some((title, artist)) = parse_song_title(&tab_title, browser) {
-                    return Some((title, artist, browser.to_string()));
+            if let Some(raw_tabs) = run_osascript(&script) {
+                for tab_title in raw_tabs.split("|||") {
+                    if let Some((title, artist)) = parse_song_title(tab_title, browser) {
+                        return Some((title, artist, browser.to_string()));
+                    }
                 }
             }
         }
