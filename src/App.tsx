@@ -567,22 +567,36 @@ export function App() {
           )}
 
           {showOnboardingBubble && !compassOpen && (
-            <div className="anim-bubble absolute left-1/2 top-4 z-50 flex w-[290px] flex-col items-center gap-2 rounded-2xl border border-amber-300/45 bg-slate-950/94 px-4 py-3 text-center text-[13px] leading-relaxed text-slate-50 shadow-2xl backdrop-blur-xl">
-              <p>哈喽哈喽，今天又是充满希望的一天~ 第一次见面，点下面看看怎么玩吧！</p>
-              <div className="flex items-center gap-2">
+            <div className="anim-bubble absolute left-1/2 top-2 z-50 flex w-[296px] flex-col items-center gap-2 rounded-2xl border border-amber-300/50 bg-[#0f1420]/96 px-3.5 py-2.5 text-center text-[13px] leading-relaxed text-slate-50 shadow-2xl">
+              <p>哈喽哈喽，今天又是充满希望的一天~ 第一次见面，看看怎么玩吧！</p>
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
                 <button
                   type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    dismissOnboarding();
+                    setRedeemModalOpen(true);
+                  }}
+                  className="rounded-full bg-amber-400 px-3 py-1 text-xs font-bold text-slate-950 shadow transition hover:bg-amber-300"
+                >
+                  🎁 输入兑换码
+                </button>
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
                     dismissOnboarding();
                     setGuideOpen(true);
                   }}
-                  className="rounded-full bg-amber-400 px-3.5 py-1 text-xs font-bold text-slate-950 shadow transition hover:bg-amber-300"
+                  className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white transition hover:bg-white/20"
                 >
-                  📖 查看使用说明
+                  📖 使用说明
                 </button>
                 <button
                   type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
                     dismissOnboarding();
@@ -592,7 +606,7 @@ export function App() {
                   ✕
                 </button>
               </div>
-              <span className="absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-r border-b border-amber-300/45 bg-slate-950/94" />
+              <span className="absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-r border-b border-amber-300/50 bg-[#0f1420]/96" />
             </div>
           )}
         </PetStage>

@@ -38,7 +38,7 @@ export const defaultAuthorConfig: AuthorPetConfig = {
   packId: 'default',
   petName: '捏捏宠 MoPet',
   ownerName: '你',
-  version: '0.1.10',
+  version: '0.1.11',
   defaultPersona: 'work',
   welcomeMessage: '嗨！今天也在工位陪你，累了就捏捏我的脸~',
   authorSignature: '定制自 · 小红书 @Ethan桌宠工坊',
