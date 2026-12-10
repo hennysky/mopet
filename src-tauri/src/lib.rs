@@ -92,6 +92,52 @@ fn run_osascript(script: &str) -> Option<String> {
 }
 
 #[cfg(target_os = "macos")]
+fn parse_song_title(raw: &str, app_label: &str) -> Option<(String, String)> {
+    let mut cleaned = raw.trim().to_string();
+    for suffix in [
+        " - QQ音乐",
+        " - 网易云音乐",
+        " - 汽水音乐",
+        " - 波点音乐",
+        " - YouTube Music",
+        " - Spotify",
+        " - Google Chrome",
+        " - Microsoft Edge",
+        " - Safari",
+        " | QQ音乐",
+        "｜QQ音乐",
+    ] {
+        if let Some(stripped) = cleaned.strip_suffix(suffix) {
+            cleaned = stripped.trim().to_string();
+        }
+    }
+    if cleaned.is_empty()
+        || cleaned == app_label
+        || cleaned == "QQMusic"
+        || cleaned == "NeteaseMusic"
+        || cleaned == "SodaMusic"
+        || cleaned == "QQ音乐-千万正版音乐海量无损曲库新歌热歌天天畅听的高品质音乐平台！"
+    {
+        return None;
+    }
+    if let Some((t, a)) = cleaned.split_once(" - ") {
+        let title = t.trim().to_string();
+        let artist = a.trim().to_string();
+        if !title.is_empty() {
+            return Some((title, artist));
+        }
+    }
+    if let Some((t, a)) = cleaned.split_once(" — ") {
+        let title = t.trim().to_string();
+        let artist = a.trim().to_string();
+        if !title.is_empty() {
+            return Some((title, artist));
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "macos")]
 fn detect_now_playing() -> Option<(String, String, String)> {
     // 1. Apple Music
     if is_process_running("Music") {
@@ -121,24 +167,50 @@ fn detect_now_playing() -> Option<(String, String, String)> {
             }
         }
     }
-    // 3. NetEase Cloud Music / QQ Music / Soda Music window title ("Song - Artist")
+    // 3. Desktop Chinese Music Apps (QQ音乐 / 网易云音乐 / 汽水音乐 / 波点音乐) — inspect all windows
     for (proc_name, label) in [
-        ("NeteaseMusic", "网易云音乐"),
         ("QQMusic", "QQ音乐"),
+        ("NeteaseMusic", "网易云音乐"),
         ("SodaMusic", "汽水音乐"),
+        ("BodianMusic", "波点音乐"),
     ] {
         if is_process_running(proc_name) {
             let script = format!(
-                r#"tell application "System Events" to tell process "{}" to get name of front window"#,
+                r#"tell application "System Events" to tell process "{}" to get name of every window"#,
                 proc_name
             );
-            if let Some(win_title) = run_osascript(&script) {
-                if let Some((t, a)) = win_title.split_once(" - ") {
-                    let title = t.trim().to_string();
-                    let artist = a.trim().to_string();
-                    if !title.is_empty() && title != label && title != proc_name {
+            if let Some(raw_list) = run_osascript(&script) {
+                for win_title in raw_list.split(", ") {
+                    if let Some((title, artist)) = parse_song_title(win_title, label) {
                         return Some((title, artist, label.to_string()));
                     }
+                }
+            }
+        }
+    }
+    // 4. Web Music Players in Chrome / Edge / Safari (QQ音乐网页版 / 网易云网页版 / YouTube Music / Spotify Web)
+    for browser in ["Google Chrome", "Microsoft Edge"] {
+        if is_process_running(browser) {
+            let script = format!(
+                r#"tell application "{}"
+                    set res to ""
+                    repeat with w in windows
+                        repeat with t in tabs of w
+                            set u to URL of t
+                            if u contains "y.qq.com" or u contains "music.163.com" or u contains "music.youtube.com" or u contains "open.spotify.com" or u contains "music.douyin.com" then
+                                set res to title of t
+                                exit repeat
+                            end if
+                        end repeat
+                        if res is not "" then exit repeat
+                    end repeat
+                    return res
+                end tell"#,
+                browser
+            );
+            if let Some(tab_title) = run_osascript(&script) {
+                if let Some((title, artist)) = parse_song_title(&tab_title, browser) {
+                    return Some((title, artist, browser.to_string()));
                 }
             }
         }
