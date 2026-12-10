@@ -1,6 +1,6 @@
 [package]
 name = "squish-pet"
-version = "0.1.7"
+version = "0.1.8"
 description = "SquishPet — Cross-platform 3D stress-relief desktop pet"
 authors = ["Ethan"]
 edition = "2021"

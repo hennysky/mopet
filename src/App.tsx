@@ -85,6 +85,7 @@ export function App() {
   const [activated, setActivated] = useState(true);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [updateBubbleDismissed, setUpdateBubbleDismissed] = useState(false);
   const [route, setRoute] = useState<PetRoute>('bighead');
   const [tool, setTool] = useState<ToolMode>('squish');
   const [toolSeq, setToolSeq] = useState(0);
@@ -211,12 +212,30 @@ export function App() {
           checkForUpdate(cfg.version, cfg.updateCheckUrl).then((info) => {
             if (info) {
               setUpdateInfo(info);
-              setUpdateModalOpen(true);
+              setUpdateBubbleDismissed(false);
             }
           });
         }
       });
   }, [saved.persona]);
+
+  // Periodic silent update check every 15 minutes — pops a cute speech bubble above the pet!
+  useEffect(() => {
+    if (!authorConfig.updateCheckUrl) return;
+    const interval = window.setInterval(() => {
+      checkForUpdate(authorConfig.version, authorConfig.updateCheckUrl).then((info) => {
+        if (info) {
+          setUpdateInfo((prev) => {
+            if (!prev || prev.latestVersion !== info.latestVersion) {
+              setUpdateBubbleDismissed(false);
+            }
+            return info;
+          });
+        }
+      });
+    }, 15 * 60 * 1000);
+    return () => window.clearInterval(interval);
+  }, [authorConfig.version, authorConfig.updateCheckUrl]);
 
   useEffect(() => {
     sfx.setMuted(muted);
@@ -284,19 +303,7 @@ export function App() {
   };
 
   const handleStationaryHover = () => {
-    if (moveMode) return;
-    if (hoverCloseTimerRef.current) {
-      window.clearTimeout(hoverCloseTimerRef.current);
-      hoverCloseTimerRef.current = null;
-    }
-    if (hoverOpenTimerRef.current) {
-      window.clearTimeout(hoverOpenTimerRef.current);
-    }
-    if (!compassOpen) {
-      hoverOpenTimerRef.current = window.setTimeout(() => {
-        setCompassOpen(true);
-      }, 720);
-    }
+    // Hover-to-open disabled: compass opens strictly on right-click
   };
 
   const handleCancelHoverOpen = () => {
@@ -390,29 +397,12 @@ export function App() {
     );
   }
 
+  const showUpdateBubble = Boolean(
+    updateInfo && !updateModalOpen && !updateBubbleDismissed && !compassOpen && !moveMode && !showOnboardingBubble,
+  );
+
   return (
     <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden">
-      {/* Subtle GitHub Auto-Update Banner (when modal dismissed) */}
-      {updateInfo && !updateModalOpen && (
-        <div className="fixed top-2 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-300/45 bg-slate-950/92 px-3 py-1 text-[11px] text-slate-100 shadow-2xl backdrop-blur-xl">
-          <span>✨ 新版 v{updateInfo.latestVersion}</span>
-          <button
-            type="button"
-            onClick={() => setUpdateModalOpen(true)}
-            className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-slate-950 transition hover:bg-amber-300"
-          >
-            看更新
-          </button>
-          <button
-            type="button"
-            onClick={() => setUpdateInfo(null)}
-            className="text-slate-400 hover:text-white"
-          >
-            ✕
-          </button>
-        </div>
-      )}
-
       <div
         style={{
           transform: isTauri ? undefined : `translate3d(${previewPos.x}px, ${previewPos.y}px, 0)`,
@@ -427,7 +417,7 @@ export function App() {
           petSize={petSize}
           persona={persona}
           speechFreqMs={speechFreqMeta[speechFreq].ms}
-          suppressSpeech={showOnboardingBubble || (moveMode && !isDraggingMove)}
+          suppressSpeech={showOnboardingBubble || (moveMode && !isDraggingMove) || showUpdateBubble}
           customLines={combinedCustomLines}
           categorizedLines={userLines}
           instantSpeech={instantSpeech}
@@ -530,6 +520,45 @@ export function App() {
             </div>
           )}
 
+          {/* Automatic New-Version Speech Bubble (appears automatically when a new release is live!) */}
+          {showUpdateBubble && updateInfo && (
+            <div className="anim-bubble absolute left-1/2 top-1.5 z-50 flex items-center gap-2 whitespace-nowrap rounded-2xl border border-amber-300/65 bg-[#0f1420]/96 py-2 pl-3.5 pr-2 shadow-2xl">
+              <div className="flex flex-col text-left">
+                <span className="text-[13px] font-bold leading-tight text-amber-200">
+                  ✨ 有新版本 v{updateInfo.latestVersion} 啦！
+                </span>
+                <span className="mt-0.5 text-[10px] leading-tight text-slate-300">
+                  点击右侧按钮即可一键自动升级
+                </span>
+              </div>
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setUpdateModalOpen(true);
+                }}
+                className="flex items-center gap-1 whitespace-nowrap rounded-xl border border-amber-300/75 bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 shadow-[0_4px_16px_rgba(251,191,36,0.45)] transition hover:bg-amber-300 active:scale-95"
+              >
+                <span>⚡</span>
+                <span>去更新</span>
+              </button>
+              <button
+                type="button"
+                title="稍后再说"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setUpdateBubbleDismissed(true);
+                }}
+                className="flex h-6 w-6 items-center justify-center rounded-full text-xs text-slate-400 transition hover:bg-white/10 hover:text-white"
+              >
+                ✕
+              </button>
+              <span className="pointer-events-none absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-r border-b border-amber-300/65 bg-[#0f1420]/96" />
+            </div>
+          )}
+
           {showOnboardingBubble && !compassOpen && (
             <div className="anim-bubble absolute left-1/2 top-4 z-50 flex w-[290px] flex-col items-center gap-2 rounded-2xl border border-amber-300/45 bg-slate-950/94 px-4 py-3 text-center text-[13px] leading-relaxed text-slate-50 shadow-2xl backdrop-blur-xl">
               <p>哈喽哈喽，今天又是充满希望的一天~ 第一次见面，点下面看看怎么玩吧！</p>
@@ -610,7 +639,7 @@ export function App() {
 
       {!isTauri && (
         <div className="pointer-events-none fixed bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] text-slate-400/70">
-          鼠标悬停或右键呼出操作罗盘 · 一层直切陪伴模式 · v{authorConfig.version}
+          右键呼出操作罗盘 · v{authorConfig.version}
         </div>
       )}
     </div>

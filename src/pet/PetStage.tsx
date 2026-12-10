@@ -168,6 +168,8 @@ export function PetStage({
   const fireIntervalRef = useRef<number | null>(null);
   const firePosRef = useRef<{ x: number; y: number } | null>(null);
   const prevSceneBeforeLiftRef = useRef<SceneActivity>('coding');
+  const lastDodgeAtRef = useRef<number>(0);
+  const lastDodgeZoneRef = useRef<'none' | 'left' | 'right'>('none');
 
   const say = (text: string, duration = 3600) => {
     setSpeech(text);
@@ -648,15 +650,8 @@ export function PetStage({
 
     if (routeRef.current === 'scene') {
       ev.preventDefault();
-      // In Dodge Step mode: poking LEFT half dodges RIGHT; poking RIGHT half dodges LEFT (supports rapid continuous pokes!)
+      // In Dodge Step mode: dodge is triggered purely by mouse hover (no click trigger)
       if (sceneRef.current === 'dodge' && !ev.altKey) {
-        const p = getLocal(ev);
-        const dir: 'left' | 'right' = p.x >= canvasBox / 2 ? 'left' : 'right';
-        const streak = sceneEngineRef.current?.triggerDodge(dir, p) ?? 1;
-        setDodgeCount(streak);
-        sfx.playDodgeWhoosh();
-        onHitCount();
-        say(pickSceneLine('dodge'), 2200);
         return;
       }
       (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId);
@@ -747,12 +742,24 @@ export function PetStage({
     const centerDist = Math.hypot(p.x - canvasBox / 2, p.y - canvasBox / 2);
     const overCorePet = centerDist < petSize * 0.56;
 
-    // Stationary hover detection: only bloom compass if pointer rests still near the pet & not dragging!
-    if (!compassOpen && !liftDragRef.current && downsRef.current.size === 0 && !fireIntervalRef.current) {
+    // Hover-triggered Dodge Step: moving mouse over left/right half makes the pet instantly dodge away!
+    if (routeRef.current === 'scene' && sceneRef.current === 'dodge' && !compassOpen && !moveMode) {
       if (overCorePet) {
-        onStationaryHover?.();
+        const zone: 'left' | 'right' = p.x >= canvasBox / 2 ? 'right' : 'left';
+        const now = performance.now();
+        const zoneChanged = lastDodgeZoneRef.current !== zone;
+        if ((zoneChanged && now - lastDodgeAtRef.current > 180) || now - lastDodgeAtRef.current > 420) {
+          lastDodgeAtRef.current = now;
+          lastDodgeZoneRef.current = zone;
+          const dir: 'left' | 'right' = zone === 'right' ? 'left' : 'right';
+          const streak = sceneEngineRef.current?.triggerDodge(dir, p) ?? 1;
+          setDodgeCount(streak);
+          sfx.playDodgeWhoosh();
+          onHitCount();
+          say(pickSceneLine('dodge'), 2200);
+        }
       } else {
-        onCancelHoverOpen?.();
+        lastDodgeZoneRef.current = 'none';
       }
     }
 
@@ -907,6 +914,7 @@ export function PetStage({
       }}
       onPointerLeave={() => {
         onPointerLeavePet?.();
+        lastDodgeZoneRef.current = 'none';
         setToolCursor((c) => ({ ...c, visible: false }));
       }}
       style={{ width: canvasBox, height: canvasBox }}
