@@ -486,6 +486,49 @@ fn hide_to_tray(window: WebviewWindow) -> Result<(), String> {
     window.hide().map_err(|e| e.to_string())
 }
 
+/// Move window by logical delta (dx, dy), intentionally allowing the transparent outer padding
+/// (~85px left/right/bottom) to extend past the monitor edges so the pet's visible body can
+/// sit flush against the very left, right, bottom-left, and bottom-right screen edges!
+#[tauri::command]
+fn move_window_by(window: WebviewWindow, dx: f64, dy: f64) -> Result<(), String> {
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let pos = window.outer_position().map_err(|e| e.to_string())?;
+    let size = window.outer_size().map_err(|e| e.to_string())?;
+    let mut nx = pos.x + (dx * scale).round() as i32;
+    let mut ny = pos.y + (dy * scale).round() as i32;
+
+    if let Ok(monitors) = window.available_monitors() {
+        if !monitors.is_empty() {
+            let mut min_mx = i32::MAX;
+            let mut min_my = i32::MAX;
+            let mut max_mx = i32::MIN;
+            let mut max_my = i32::MIN;
+            for m in monitors {
+                let mp = m.position();
+                let ms = m.size();
+                min_mx = min_mx.min(mp.x);
+                min_my = min_my.min(mp.y);
+                max_mx = max_mx.max(mp.x + ms.width as i32);
+                max_my = max_my.max(mp.y + ms.height as i32);
+            }
+            // Allow transparent outer window margin past monitor edges so the pet sits flush against corners/edges
+            let over_x = (95.0 * scale).round() as i32;
+            let over_bottom = (105.0 * scale).round() as i32;
+            let over_top = (75.0 * scale).round() as i32;
+            let min_x = min_mx - over_x;
+            let max_x = max_mx - (size.width as i32) + over_x;
+            let min_y = min_my - over_top;
+            let max_y = max_my - (size.height as i32) + over_bottom;
+            nx = nx.clamp(min_x, max_x.max(min_x));
+            ny = ny.clamp(min_y, max_y.max(min_y));
+        }
+    }
+
+    window
+        .set_position(tauri::PhysicalPosition::new(nx, ny))
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn resize_pet_window(window: WebviewWindow, width: f64, height: f64) -> Result<(), String> {
     let scale = window.scale_factor().unwrap_or(1.0);
@@ -575,6 +618,7 @@ pub fn run() {
             read_persistent_pack,
             save_persistent_pack,
             hide_to_tray,
+            move_window_by,
             resize_pet_window,
             get_device_code,
             verify_activation,

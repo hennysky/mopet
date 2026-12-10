@@ -124,7 +124,24 @@ export function App() {
   });
 
   const [previewPos, setPreviewPos] = useState({ x: 0, y: 0 });
+  const [moveMode, setMoveMode] = useState(false);
+  const [isDraggingMove, setIsDraggingMove] = useState(false);
   const preMoveStateRef = useRef<{ route: PetRoute; scene: SceneActivity } | null>(null);
+
+  const handleEnterMoveMode = () => {
+    clearCompassTimers();
+    setCompassOpen(false);
+    setMoveMode(true);
+    sfx.playTick();
+  };
+
+  const handleExitMoveMode = () => {
+    setMoveMode(false);
+    setIsDraggingMove(false);
+    handleEndMovePet();
+    sfx.playBoing(0.3);
+    setInstantSpeech((prev) => ({ text: '呼… 放稳啦！我就乖乖待在这儿陪着你~', seq: (prev?.seq ?? 0) + 1 }));
+  };
 
   const handleStartMovePet = (pointerId: number, startScreenX: number, startScreenY: number) => {
     if (!preMoveStateRef.current) {
@@ -132,6 +149,7 @@ export function App() {
     }
     clearCompassTimers();
     setCompassOpen(false);
+    setIsDraggingMove(true);
     setRoute('scene');
     setScene('lifted');
     sfx.playWake();
@@ -157,6 +175,7 @@ export function App() {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
+      setIsDraggingMove(false);
       handleEndMovePet();
     };
     window.addEventListener('pointermove', onMove);
@@ -265,6 +284,7 @@ export function App() {
   };
 
   const handleStationaryHover = () => {
+    if (moveMode) return;
     if (hoverCloseTimerRef.current) {
       window.clearTimeout(hoverCloseTimerRef.current);
       hoverCloseTimerRef.current = null;
@@ -340,15 +360,8 @@ export function App() {
 
   const handleMoveWindowDelta = (dx: number, dy: number) => {
     if (isTauri) {
-      import('@tauri-apps/api/window')
-        .then(async ({ getCurrentWindow, PhysicalPosition }) => {
-          const win = getCurrentWindow();
-          const pos = await win.outerPosition();
-          const factor = await win.scaleFactor();
-          await win.setPosition(
-            new PhysicalPosition(Math.round(pos.x + dx * factor), Math.round(pos.y + dy * factor)),
-          );
-        })
+      import('@tauri-apps/api/core')
+        .then(({ invoke }) => invoke('move_window_by', { dx, dy }))
         .catch(() => {});
     } else {
       setPreviewPos((prev) => ({ x: prev.x + dx, y: prev.y + dy }));
@@ -414,7 +427,7 @@ export function App() {
           petSize={petSize}
           persona={persona}
           speechFreqMs={speechFreqMeta[speechFreq].ms}
-          suppressSpeech={showOnboardingBubble}
+          suppressSpeech={showOnboardingBubble || (moveMode && !isDraggingMove)}
           customLines={combinedCustomLines}
           categorizedLines={userLines}
           instantSpeech={instantSpeech}
@@ -422,6 +435,9 @@ export function App() {
           assetOverrides={assetOverrides}
           pomodoro={pomodoro}
           compassOpen={compassOpen}
+          moveMode={moveMode}
+          isDraggingMove={isDraggingMove}
+          onStartMoveDrag={handleStartMovePet}
           onSceneChange={setScene}
           onRouteChange={setRoute}
           onHitCount={() => setHits((c) => c + 1)}
@@ -431,6 +447,7 @@ export function App() {
           onPointerLeavePet={handlePointerLeavePet}
           onRequestCompass={() => {
             clearCompassTimers();
+            if (moveMode) setMoveMode(false);
             setCompassOpen((o) => !o);
           }}
           onTogglePomodoro={handleTogglePomodoro}
@@ -480,13 +497,38 @@ export function App() {
             onOpenFeedback={(tab = 'feedback') => setFeedbackModal({ open: true, tab })}
             onHideToTray={handleHideToTray}
             onCheckUpdate={handleManualCheckUpdate}
-            onMoveWindowDelta={handleMoveWindowDelta}
-            onStartMovePet={handleStartMovePet}
-            onEndMovePet={handleEndMovePet}
+            onEnterMoveMode={handleEnterMoveMode}
             onClose={() => setCompassOpen(false)}
             onPointerEnterCompass={clearCompassTimers}
             onPointerLeaveCompass={handlePointerLeavePet}
           />
+
+          {/* Move Mode Persistent Bubble + Done Button */}
+          {moveMode && !compassOpen && (
+            <>
+              {!isDraggingMove && (
+                <div className="anim-bubble pointer-events-none absolute left-1/2 top-4 z-50 flex w-[252px] flex-col items-center gap-0.5 rounded-2xl border border-amber-300/60 bg-[#0f1420]/96 px-4 py-2.5 text-center shadow-2xl">
+                  <div className="text-[14px] font-bold text-amber-200">✋ 长按我进行挪动</div>
+                  <div className="text-[11px] text-slate-300">可一直拖到屏幕最边缘和左下角</div>
+                  <span className="absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-r border-b border-amber-300/60 bg-[#0f1420]/96" />
+                </div>
+              )}
+              <div className="absolute bottom-5 left-1/2 z-50 -translate-x-1/2">
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleExitMoveMode();
+                  }}
+                  className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-300/75 bg-amber-400 px-4 py-1.5 text-xs font-bold text-slate-950 shadow-[0_8px_24px_rgba(251,191,36,0.45)] transition hover:bg-amber-300 active:scale-95"
+                >
+                  <span>✅</span>
+                  <span>放好了</span>
+                </button>
+              </div>
+            </>
+          )}
 
           {showOnboardingBubble && !compassOpen && (
             <div className="anim-bubble absolute left-1/2 top-4 z-50 flex w-[290px] flex-col items-center gap-2 rounded-2xl border border-amber-300/45 bg-slate-950/94 px-4 py-3 text-center text-[13px] leading-relaxed text-slate-50 shadow-2xl backdrop-blur-xl">

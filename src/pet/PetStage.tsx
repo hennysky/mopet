@@ -41,6 +41,9 @@ type Props = {
   assetOverrides?: Record<string, string>;
   pomodoro: PomodoroState;
   compassOpen: boolean;
+  moveMode?: boolean;
+  isDraggingMove?: boolean;
+  onStartMoveDrag?: (pointerId: number, screenX: number, screenY: number) => void;
   onSceneChange: (next: SceneActivity) => void;
   onRouteChange: (next: PetRoute) => void;
   onHitCount: () => void;
@@ -94,6 +97,9 @@ export function PetStage({
   assetOverrides,
   pomodoro,
   compassOpen,
+  moveMode = false,
+  isDraggingMove = false,
+  onStartMoveDrag,
   onSceneChange,
   onRouteChange,
   onHitCount,
@@ -625,6 +631,13 @@ export function PetStage({
       return;
     }
 
+    // Dedicated Move Mode: left-press anywhere on the pet starts continuous lifted drag!
+    if (moveMode && onStartMoveDrag) {
+      ev.preventDefault();
+      onStartMoveDrag(ev.pointerId, ev.screenX, ev.screenY);
+      return;
+    }
+
     // Alt/Option + drag moves window in any mode
     if (ev.altKey) {
       ev.preventDefault();
@@ -858,8 +871,11 @@ export function PetStage({
     }
   };
 
-  const cursorClass =
-    route === 'scene'
+  const cursorClass = moveMode
+    ? isDraggingMove
+      ? 'cursor-grabbing'
+      : 'cursor-grab'
+    : route === 'scene'
       ? scene === 'dodge'
         ? 'cursor-pointer'
         : isLifted
