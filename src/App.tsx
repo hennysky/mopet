@@ -29,6 +29,7 @@ import {
 } from './pet/personas';
 import { PetStage } from './pet/PetStage';
 import { RadialCompass, type PomodoroState } from './pet/RadialCompass';
+import { RedeemCodeModal } from './pet/RedeemCodeModal';
 import { sfx } from './pet/sound';
 import { UpdateModal } from './pet/UpdateModal';
 import { checkForUpdate, type UpdateInfo } from './pet/updater';
@@ -81,7 +82,9 @@ export function App() {
   const saved = useRef(readPrefs()).current;
 
   const [authorConfig, setAuthorConfig] = useState<AuthorPetConfig>(defaultAuthorConfig);
+  const [bundledConfig, setBundledConfig] = useState<AuthorPetConfig>(defaultAuthorConfig);
   const [assetOverrides, setAssetOverrides] = useState<AssetOverrides>({});
+  const [redeemModalOpen, setRedeemModalOpen] = useState(false);
   const [activated, setActivated] = useState(true);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
@@ -196,7 +199,10 @@ export function App() {
   // Load author commercial pet.json config, resolve persistent client character pack, & silently check updates
   useEffect(() => {
     loadAuthorPetConfig()
-      .then((bundledCfg) => resolveCharacterPack(bundledCfg))
+      .then((bCfg) => {
+        setBundledConfig(bCfg);
+        return resolveCharacterPack(bCfg);
+      })
       .then(({ config: cfg, assetOverrides: overrides }) => {
         setAuthorConfig(cfg);
         if (Object.keys(overrides).length > 0) {
@@ -485,6 +491,7 @@ export function App() {
             onOpenGuide={() => setGuideOpen(true)}
             onOpenCopyLibrary={() => setCopyLibraryOpen(true)}
             onOpenFeedback={(tab = 'feedback') => setFeedbackModal({ open: true, tab })}
+            onOpenRedeem={() => setRedeemModalOpen(true)}
             onHideToTray={handleHideToTray}
             onCheckUpdate={handleManualCheckUpdate}
             onEnterMoveMode={handleEnterMoveMode}
@@ -592,6 +599,21 @@ export function App() {
       </div>
 
       <GuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+      <RedeemCodeModal
+        open={redeemModalOpen}
+        currentConfig={authorConfig}
+        bundledConfig={bundledConfig}
+        onRedeemed={(res) => {
+          setAuthorConfig(res.config);
+          setAssetOverrides(res.assetOverrides);
+          sfx.playEquip();
+          setInstantSpeech((prev) => ({
+            text: `🎉 换装成功！已切换为「${res.clientName}」专属形象（已绑定 ${res.usedDevices}/${res.maxDevices} 台设备）`,
+            seq: (prev?.seq ?? 0) + 1,
+          }));
+        }}
+        onClose={() => setRedeemModalOpen(false)}
+      />
       <UpdateModal
         info={updateModalOpen ? updateInfo : null}
         currentVersion={authorConfig.version}

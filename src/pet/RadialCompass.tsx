@@ -65,6 +65,7 @@ type Props = {
   onOpenGuide: () => void;
   onOpenCopyLibrary: () => void;
   onOpenFeedback: (tab?: 'feedback' | 'about') => void;
+  onOpenRedeem: () => void;
   onHideToTray: () => void;
   onCheckUpdate: () => void;
   onEnterMoveMode?: () => void;
@@ -113,6 +114,7 @@ export function RadialCompass({
   onOpenGuide,
   onOpenCopyLibrary,
   onOpenFeedback,
+  onOpenRedeem,
   onHideToTray,
   onCheckUpdate,
   onEnterMoveMode,
@@ -744,6 +746,17 @@ export function RadialCompass({
           {level === 'settings' && (
             <div className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-[#0f1420]/95 px-2.5 py-1 text-[10px] text-slate-300 shadow-lg">
               <span className="font-mono text-slate-400">v{appVersion}</span>
+              <span className="text-slate-600">·</span>
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenRedeem();
+                  onClose();
+                }}
+                className="font-semibold text-amber-200 transition hover:text-amber-100"
+              >
+                🎁 换装
+              </button>
               <span className="text-slate-600">·</span>
               <button
                 type="button"

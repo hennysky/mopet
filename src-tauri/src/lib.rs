@@ -482,6 +482,15 @@ fn save_persistent_pack(
 }
 
 #[tauri::command]
+fn clear_persistent_pack(app: tauri::AppHandle) -> Result<(), String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("character_pack");
+    if dir.exists() {
+        let _ = fs::remove_dir_all(&dir);
+    }
+    Ok(())
+}
+
+#[tauri::command]
 fn hide_to_tray(window: WebviewWindow) -> Result<(), String> {
     window.hide().map_err(|e| e.to_string())
 }
@@ -617,6 +626,7 @@ pub fn run() {
             set_click_through,
             read_persistent_pack,
             save_persistent_pack,
+            clear_persistent_pack,
             hide_to_tray,
             move_window_by,
             resize_pet_window,
